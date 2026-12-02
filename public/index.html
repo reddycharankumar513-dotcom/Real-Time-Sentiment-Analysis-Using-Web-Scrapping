@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real-Time Sentiment Analysis System</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <h1>Real-Time Sentiment Analysis System</h1>
+        <p class="subtitle">Web Scraping, NLP Preprocessing &amp; ML Inference Pipeline | <strong>Aditya University</strong></p>
+      </div>
+      <div class="header-right">
+        <div class="status-pill" id="healthPill">
+          <span class="dot"></span>
+          <span id="healthText">CONNECTING...</span>
+        </div>
+        <div class="header-links">
+          <span class="model-badge" id="activeModelBadge">Model: Loading...</span>
+          <a href="/docs" target="_blank" rel="noopener" class="btn-link">API Docs</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Live Controls + Quick Predict -->
+    <section class="controls-grid">
+      <div class="card control-card">
+        <h3>Live Ingestion &amp; Web Scraping</h3>
+        <form id="collectForm" class="inline-form">
+          <input type="text" id="collectKeyword" value="technology" placeholder="Keyword (e.g. AI, Tesla, Python)" required />
+          <select id="collectSource">
+            <option value="web">Google News RSS (Web Scraper)</option>
+            <option value="demo">Synthetic Demo Stream</option>
+          </select>
+          <input type="number" id="collectLimit" value="6" min="1" max="20" title="Number of posts" />
+          <button type="submit" id="collectBtn" class="btn-primary">Scrape &amp; Analyze</button>
+        </form>
+        <div class="control-footer">
+          <label class="toggle-label">
+            <input type="checkbox" id="autoRefreshToggle" />
+            Auto-refresh every 5s
+          </label>
+          <span id="collectStatus" class="muted"></span>
+        </div>
+      </div>
+
+      <div class="card control-card">
+        <h3>Instant Text Sentiment Analyzer</h3>
+        <form id="predictForm" class="inline-form">
+          <input type="text" id="predictInput" placeholder="Enter a review, tweet, or headline to classify..." required />
+          <button type="submit" id="predictBtn" class="btn-accent">Predict</button>
+        </form>
+        <div id="predictResult" class="predict-result hidden"></div>
+      </div>
+    </section>
+
+    <!-- Alert Banner -->
+    <div id="alertBanner" class="alert-banner stable">
+      Checking negative sentiment alert threshold...
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="overview">Live Dashboard</button>
+      <button class="tab-btn" data-tab="feed">Mentions Feed &amp; Search</button>
+      <button class="tab-btn" data-tab="compare">Brand Comparison</button>
+      <button class="tab-btn" data-tab="models">Architecture &amp; Models</button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Posts Analyzed</span>
+          <strong class="kpi-value" id="kpiTotal">0</strong>
+          <span class="kpi-sub" id="kpiPpm">0 / min</span>
+        </div>
+        <div class="kpi-card positive">
+          <span class="kpi-label">Positive Split</span>
+          <strong class="kpi-value" id="kpiPos">0%</strong>
+          <span class="kpi-sub" id="kpiPosCnt">0 posts</span>
+        </div>
+        <div class="kpi-card negative">
+          <span class="kpi-label">Negative Split</span>
+          <strong class="kpi-value" id="kpiNeg">0%</strong>
+          <span class="kpi-sub" id="kpiNegCnt">0 posts</span>
+        </div>
+        <div class="kpi-card neutral">
+          <span class="kpi-label">Neutral Split</span>
+          <strong class="kpi-value" id="kpiNeu">0%</strong>
+          <span class="kpi-sub" id="kpiNeuCnt">0 posts</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Alert Threshold</span>
+          <strong class="kpi-value" id="kpiThreshold">40%</strong>
+          <span class="kpi-sub" id="kpiAlertCount">0 alerts logged</span>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card chart-card">
+          <h3>Live Sentiment Split</h3>
+          <div class="chart-wrap"><canvas id="donutChart"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Hourly Sentiment Trend</h3>
+          <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card chart-card">
+          <h3>Top Negative Pain-Point Terms</h3>
+          <div class="chart-wrap"><canvas id="topicsChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Recent Scraped &amp; Scored Feed</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>Keyword</th>
+                  <th>Content</th>
+                  <th>Sentiment</th>
+                  <th>Conf.</th>
+                </tr>
+              </thead>
+              <tbody id="recentTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MENTIONS FEED -->
+    <section id="tab-feed" class="tab-panel">
+      <div class="card">
+        <div class="filter-bar">
+          <input type="text" id="feedKeyword" placeholder="Keyword (or all)" value="all" />
+          <select id="feedSentiment">
+            <option value="all">All Sentiments</option>
+            <option value="positive">Positive</option>
+            <option value="negative">Negative</option>
+            <option value="neutral">Neutral</option>
+          </select>
+          <input type="text" id="feedSearch" placeholder="Search text content..." />
+          <button id="feedFilterBtn" class="btn-primary">Apply Filters</button>
+        </div>
+        <p class="muted" id="feedCount"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Source</th>
+                <th>Keyword</th>
+                <th>Mention Content</th>
+                <th>Sentiment</th>
+                <th>Confidence</th>
+              </tr>
+            </thead>
+            <tbody id="feedTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BRAND COMPARISON -->
+    <section id="tab-compare" class="tab-panel">
+      <div class="card">
+        <form id="compareForm" class="inline-form">
+          <input type="text" id="brandA" value="technology" placeholder="Brand / Topic A" required />
+          <input type="text" id="brandB" value="finance" placeholder="Brand / Topic B" required />
+          <button type="submit" class="btn-primary">Compare</button>
+        </form>
+        <div class="compare-grid" id="compareResults"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ARCHITECTURE & MODELS -->
+    <section id="tab-models" class="tab-panel">
+      <div class="arch-grid">
+        <div class="card">
+          <h3>1. Data Collection &amp; Scraping</h3>
+          <ul>
+            <li>Google News RSS Public Web Scraper (<code>BeautifulSoup</code> / XML)</li>
+            <li>Tweepy (X/Twitter), NewsAPI, PRAW (Reddit)</li>
+            <li>Synthetic Real-Time Demo Generator</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>2. Processing &amp; Storage</h3>
+          <ul>
+            <li>Standardized NLP Text Cleaner (URL/mention stripping, stopwords)</li>
+            <li>TF-IDF Vectorization (unigrams + bigrams, 5000 features)</li>
+            <li>PostgreSQL / SQLite ORM + Redis Atomic Counters</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>3. API &amp; Serverless Runtime</h3>
+          <ul>
+            <li>FastAPI REST Backend (<code>/api/v1/*</code>)</li>
+            <li>Portable Pure-Python Inference Engine for Vercel</li>
+            <li>Threshold Crisis Alert Engine with Cooldown</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <h3>Candidate ML Model Benchmarks</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Accuracy</th>
+                <th>Negative Precision</th>
+                <th>Negative Recall</th>
+                <th>Negative F1</th>
+                <th>Macro F1</th>
+                <th>Latency (ms/sample)</th>
+              </tr>
+            </thead>
+            <tbody id="modelsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

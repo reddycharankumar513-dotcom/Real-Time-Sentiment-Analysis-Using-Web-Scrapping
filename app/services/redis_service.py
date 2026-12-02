@@ -1,3 +1,4 @@
+import os
 import time
 import json
 from typing import Dict, Any
@@ -23,9 +24,18 @@ class RedisService:
         self._connect()
 
     def _connect(self):
+        if os.getenv("VERCEL") and "localhost" in settings.REDIS_URL:
+            logger.info("Skipping localhost Redis connection on Vercel; using fallback store.")
+            self.redis_client = None
+            return
         try:
             import redis
-            client = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=2)
+            client = redis.Redis.from_url(
+                settings.REDIS_URL,
+                decode_responses=True,
+                socket_timeout=1,
+                socket_connect_timeout=1,
+            )
             client.ping()
             self.redis_client = client
             logger.info(f"Connected to Redis at {settings.REDIS_URL}")

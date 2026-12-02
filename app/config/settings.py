@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     
     # Model Artifact Path
     MODEL_PATH: Path = ARTIFACTS_DIR / "sentiment_pipeline.pkl"
+    JSON_MODEL_PATH: Path = ARTIFACTS_DIR / "sentiment_model.json"
     METRICS_PATH: Path = DATA_DIR / "processed" / "model_comparison.csv"
     
     # Databases & Queues

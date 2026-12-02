@@ -1,0 +1,5 @@
+Model,Accuracy,Negative Precision,Negative Recall,Negative F1,Macro F1,Latency (ms/sample)
+Linear SVM,0.8696,1.0,0.7143,0.8333,0.8696,0.1968
+Naive Bayes,0.8696,0.8333,0.7143,0.7692,0.8638,0.0298
+Logistic Regression,0.8696,0.8333,0.7143,0.7692,0.8638,0.0198
+SVM,0.6957,0.5,1.0,0.6667,0.6898,0.028

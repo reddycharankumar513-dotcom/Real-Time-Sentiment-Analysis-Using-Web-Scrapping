@@ -1,5 +1,7 @@
 from typing import List, Dict, Any
 from datetime import datetime, timezone
+import hashlib
+import xml.etree.ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
 
@@ -136,21 +138,39 @@ class WebScraperCollector(BaseCollector):
             url = f"https://news.google.com/rss/search?q={keyword}&hl=en-US&gl=US&ceid=US:en"
             resp = requests.get(url, headers=headers, timeout=5)
             if resp.status_code == 200:
-                soup = BeautifulSoup(resp.content, features="xml")
-                items = soup.find_all("item")[:limit]
                 posts = []
-                for idx, item in enumerate(items):
-                    title = item.find("title").text if item.find("title") else "No title"
-                    pub_date = item.find("pubDate").text if item.find("pubDate") else None
-                    posts.append(self.create_normalized_post(
-                        post_id=f"rss_{idx}_{hash(title)}",
-                        source="GoogleNewsRSS",
-                        text=title,
-                        keyword=keyword,
-                        created_at=pub_date or datetime.now(timezone.utc).isoformat(),
-                        metadata={"link": item.find("link").text if item.find("link") else ""}
-                    ))
-                return posts
+                try:
+                    root = ET.fromstring(resp.content)
+                    items = root.findall(".//item")[:limit]
+                    for idx, item in enumerate(items):
+                        title = item.findtext("title") or "No title"
+                        pub_date = item.findtext("pubDate")
+                        link = item.findtext("link") or ""
+                        digest = hashlib.md5(title.encode("utf-8")).hexdigest()[:10]
+                        posts.append(self.create_normalized_post(
+                            post_id=f"rss_{digest}_{idx}",
+                            source="GoogleNewsRSS",
+                            text=title,
+                            keyword=keyword,
+                            created_at=pub_date or datetime.now(timezone.utc).isoformat(),
+                            metadata={"link": link, "is_demo": False}
+                        ))
+                except ET.ParseError:
+                    soup = BeautifulSoup(resp.content, "html.parser")
+                    items = soup.find_all("item")[:limit]
+                    for idx, item in enumerate(items):
+                        title = item.find("title").text if item.find("title") else "No title"
+                        pub_date = item.find("pubdate").text if item.find("pubdate") else None
+                        digest = hashlib.md5(title.encode("utf-8")).hexdigest()[:10]
+                        posts.append(self.create_normalized_post(
+                            post_id=f"rss_{digest}_{idx}",
+                            source="GoogleNewsRSS",
+                            text=title,
+                            keyword=keyword,
+                            created_at=pub_date or datetime.now(timezone.utc).isoformat(),
+                            metadata={"link": "", "is_demo": False}
+                        ))
+                return posts if posts else demo_fallback.fetch_posts(keyword=keyword, limit=limit)
             else:
                 logger.warning(f"Web scraper returned status code {resp.status_code}. Using DEMO fallback.")
                 return demo_fallback.fetch_posts(keyword=keyword, limit=limit)

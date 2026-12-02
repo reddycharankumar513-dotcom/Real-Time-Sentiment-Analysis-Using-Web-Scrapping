@@ -1,42 +1,56 @@
 import re
 import string
 
-# Try importing NLTK, gracefully fall back if unavailable
-try:
-    import nltk
-    from nltk.corpus import stopwords
-    from nltk.stem import WordNetLemmatizer
-    from nltk.tokenize import word_tokenize
+import os
+import re
+import string
 
-    def _initialize_nltk():
-        try:
-            stopwords.words('english')
-        except Exception:
-            nltk.download('stopwords', quiet=True)
-        try:
-            nltk.data.find('tokenizers/punkt')
-        except Exception:
-            nltk.download('punkt', quiet=True)
-        try:
-            nltk.data.find('tokenizers/punkt_tab')
-        except Exception:
-            nltk.download('punkt_tab', quiet=True)
-        try:
-            nltk.data.find('corpora/wordnet')
-        except Exception:
-            nltk.download('wordnet', quiet=True)
+_FALLBACK_STOP_WORDS = {
+    "a", "about", "above", "after", "again", "against", "all", "am", "an", "and", "any", "are",
+    "as", "at", "be", "because", "been", "before", "being", "below", "between", "both", "but",
+    "by", "can", "did", "do", "does", "doing", "down", "during", "each", "few", "for", "from",
+    "further", "had", "has", "have", "having", "he", "her", "here", "hers", "herself", "him",
+    "himself", "his", "how", "i", "if", "in", "into", "is", "it", "its", "itself", "just", "me",
+    "more", "most", "my", "myself", "no", "nor", "not", "now", "of", "off", "on", "once", "only",
+    "or", "other", "our", "ours", "ourselves", "out", "over", "own", "same", "she", "should",
+    "so", "some", "such", "than", "that", "the", "their", "theirs", "them", "themselves", "then",
+    "there", "these", "they", "this", "those", "through", "to", "too", "under", "until", "up",
+    "very", "was", "we", "were", "what", "when", "where", "which", "while", "who", "whom", "why",
+    "will", "with", "you", "your", "yours", "yourself", "yourselves"
+}
 
-    _initialize_nltk()
-    _lemmatizer = WordNetLemmatizer()
+# Try importing NLTK, gracefully fall back if unavailable or in serverless runtime
+HAS_NLTK = False
+_lemmatizer = None
+_stop_words = _FALLBACK_STOP_WORDS
+
+if not os.getenv("VERCEL"):
     try:
+        import nltk
+        from nltk.corpus import stopwords
+        from nltk.stem import WordNetLemmatizer
+        from nltk.tokenize import word_tokenize
+
+        def _ensure_nltk_resource(resource_path: str, download_name: str):
+            try:
+                nltk.data.find(resource_path)
+            except LookupError:
+                nltk.download(download_name, quiet=True)
+
+        def _initialize_nltk():
+            _ensure_nltk_resource('corpora/stopwords', 'stopwords')
+            _ensure_nltk_resource('tokenizers/punkt', 'punkt')
+            _ensure_nltk_resource('tokenizers/punkt_tab', 'punkt_tab')
+            _ensure_nltk_resource('corpora/wordnet', 'wordnet')
+
+        _initialize_nltk()
+        _lemmatizer = WordNetLemmatizer()
         _stop_words = set(stopwords.words('english'))
+        HAS_NLTK = True
     except Exception:
-        _stop_words = {"the", "a", "an", "is", "are", "was", "were", "in", "on", "at", "to", "for", "of", "and", "or", "it", "this", "that", "with", "as", "by", "from", "be"}
-    HAS_NLTK = True
-except ImportError:
-    HAS_NLTK = False
-    _lemmatizer = None
-    _stop_words = {"the", "a", "an", "is", "are", "was", "were", "in", "on", "at", "to", "for", "of", "and", "or", "it", "this", "that", "with", "as", "by", "from", "be", "has", "have", "had", "do", "does", "did", "will", "would", "shall", "should"}
+        HAS_NLTK = False
+        _lemmatizer = None
+        _stop_words = _FALLBACK_STOP_WORDS
 
 # Standard Regex Patterns
 URL_PATTERN = re.compile(r'https?://\S+|www\.\S+')

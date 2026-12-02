@@ -32,9 +32,12 @@ env/
 # Data & ML Artifacts
 ml/artifacts/*.pkl
 ml/artifacts/*.csv
+!ml/artifacts/sentiment_model.json
 data/processed/*.csv
+!data/processed/model_comparison.csv
 *.db
 *.sqlite3
+.vercel
 
 # Logs & IDE
 *.log

@@ -1,5 +1,8 @@
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
 from app.api.routes import router
 from app.config.settings import settings
 
@@ -8,7 +11,7 @@ app = FastAPI(
     description="Production-grade API for Real-Time Sentiment Analysis and Web Scraping Streaming Pipeline.",
     version="1.0.0",
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
 )
 
 # Enable CORS for Streamlit and external web clients
@@ -21,6 +24,11 @@ app.add_middleware(
 )
 
 app.include_router(router)
+
+PUBLIC_DIR = Path(__file__).resolve().parent.parent.parent / "public"
+if PUBLIC_DIR.exists():
+    app.mount("/", StaticFiles(directory=str(PUBLIC_DIR), html=True), name="public")
+
 
 if __name__ == "__main__":
     import uvicorn

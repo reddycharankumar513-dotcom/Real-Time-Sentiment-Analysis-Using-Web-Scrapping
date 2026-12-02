@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 from pathlib import Path
@@ -23,6 +24,57 @@ from ml.evaluate import evaluate_model
 from ml.model_selection import select_best_model
 
 logger = get_logger("train")
+
+
+def _export_portable_model(
+    best_model,
+    vectorizer,
+    best_name: str,
+    best_metrics: dict,
+    classes: list,
+    output_path: Path,
+) -> None:
+    """Exports a JSON representation of the TF-IDF vectorizer and classifier for lightweight serverless inference."""
+    vocab = {term: int(idx) for term, idx in vectorizer.vocabulary_.items()}
+    idf = [float(x) for x in vectorizer.idf_.tolist()]
+
+    classifier_payload = {"type": type(best_model).__name__}
+
+    if hasattr(best_model, "calibrated_classifiers_"):
+        estimators = []
+        for cc in best_model.calibrated_classifiers_:
+            est = cc.estimator
+            calibrators = [{"a": float(c.a_), "b": float(c.b_)} for c in cc.calibrators]
+            estimators.append({
+                "coef": est.coef_.tolist(),
+                "intercept": est.intercept_.tolist(),
+                "calibrators": calibrators,
+            })
+        classifier_payload["type"] = "CalibratedLinear"
+        classifier_payload["estimators"] = estimators
+    elif hasattr(best_model, "coef_") and hasattr(best_model, "intercept_"):
+        classifier_payload["type"] = "Linear"
+        classifier_payload["coef"] = best_model.coef_.tolist()
+        classifier_payload["intercept"] = best_model.intercept_.tolist()
+    elif hasattr(best_model, "feature_log_prob_") and hasattr(best_model, "class_log_prior_"):
+        classifier_payload["type"] = "MultinomialNB"
+        classifier_payload["feature_log_prob"] = best_model.feature_log_prob_.tolist()
+        classifier_payload["class_log_prior"] = best_model.class_log_prior_.tolist()
+
+    payload = {
+        "model_name": best_name,
+        "classes": [str(c) for c in (best_model.classes_.tolist() if hasattr(best_model, "classes_") else classes)],
+        "metrics": best_metrics,
+        "vectorizer": {
+            "vocabulary": vocab,
+            "idf": idf,
+            "ngram_range": list(vectorizer.ngram_range),
+        },
+        "classifier": classifier_payload,
+    }
+    output_path.write_text(json.dumps(payload), encoding="utf-8")
+    logger.info(f"Exported portable JSON model artifact to: {output_path}")
+
 
 def run_training_pipeline(dataset_path: str = None) -> str:
     if dataset_path is None:
@@ -98,6 +150,15 @@ def run_training_pipeline(dataset_path: str = None) -> str:
 
     joblib.dump(artifact_data, settings.MODEL_PATH)
     logger.info(f"Persisted pipeline artifact to: {settings.MODEL_PATH}")
+
+    _export_portable_model(
+        best_model=best_model,
+        vectorizer=vectorizer,
+        best_name=best_name,
+        best_metrics=best_metrics,
+        classes=classes,
+        output_path=settings.JSON_MODEL_PATH,
+    )
 
     df_comparison.to_csv(settings.METRICS_PATH, index=False)
     logger.info(f"Saved model comparison table to: {settings.METRICS_PATH}")

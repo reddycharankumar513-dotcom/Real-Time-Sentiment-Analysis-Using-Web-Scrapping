@@ -149,13 +149,28 @@ streamlit run dashboard/streamlit_app.py
 | `GET` | `/api/v1/sentiment/trends` | Historical hourly sentiment trends from PostgreSQL |
 | `GET` | `/api/v1/posts` | Paginated post listing with keyword/sentiment filters |
 | `POST` | `/api/v1/predict` | Real-time single text classification endpoint |
+| `POST` | `/api/v1/collect` | On-demand web scraping (Google News RSS) or demo ingestion |
 | `GET` | `/api/v1/keywords` | Top frequent terms extracted from negative posts |
 | `GET` | `/api/v1/alerts` | Historical sentiment threshold alerts |
 | `GET` | `/api/v1/model` | Active ML model metadata and evaluation metrics |
 
 ---
 
-## 9. Testing & Quality Assurance
+## 9. Deploying to Vercel
+
+This repository is pre-configured for zero-config deployment on **Vercel**:
+
+- **Serverless Backend**: [`api/index.py`](api/index.py) exposes the FastAPI application (`app.api.main:app`) using lightweight dependencies in [`api/requirements.txt`](api/requirements.txt) and pure-Python portable ML inference (`ml/artifacts/sentiment_model.json`) to stay well under Vercel's 250 MB serverless bundle limit.
+- **Web Dashboard**: [`public/`](public/index.html) serves an interactive live dashboard at `/` with real-time sentiment prediction, live Google News RSS web scraping (`POST /api/v1/collect`), trend charts, mentions filtering, brand comparison, and model benchmarks.
+- **Routing**: [`vercel.json`](vercel.json) rewrites `/api/*`, `/health`, `/docs`, `/redoc`, and `/openapi.json` to the FastAPI serverless function.
+
+### Deploy Steps
+1. Import the GitHub repository into [Vercel](https://vercel.com/new) (or run `vercel --prod` from the project root).
+2. *(Optional)* Configure `DATABASE_URL` (e.g., Neon/Supabase PostgreSQL) and `REDIS_URL` (e.g., Upstash Redis) in Vercel Project Environment Variables for persistent cross-instance storage; otherwise the app automatically uses `/tmp/sentiment_demo.db` SQLite fallback with `DEMO_MODE=true`.
+
+---
+
+## 10. Testing & Quality Assurance
 
 Run the unit and integration test suite using `pytest`:
 
@@ -171,7 +186,7 @@ Tests cover:
 
 ---
 
-## 10. Limitations & Future Enhancements
+## 11. Limitations & Future Enhancements
 
 ### Sarcasm Handling
 Classical TF-IDF n-gram models struggle with subtle contextual sarcasm (e.g., *"Great, another application crash. Amazing."*). The modular design allows seamless replacement with transformer models (BERT/RoBERTa/DeBERTa) or fine-tuned LSTMs.
