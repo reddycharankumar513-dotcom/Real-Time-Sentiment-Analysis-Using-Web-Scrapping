@@ -52,8 +52,14 @@ def init_db():
             logger.warning(f"Failed to connect to primary database ({e}). Falling back to SQLite database.")
 
     sqlite_url = _get_sqlite_fallback_url()
-    engine = create_engine(sqlite_url, connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
+    try:
+        engine = create_engine(sqlite_url, connect_args={"check_same_thread": False})
+        Base.metadata.create_all(bind=engine)
+    except Exception as sqlite_err:
+        logger.warning(f"SQLite init failed at {sqlite_url} ({sqlite_err}). Retrying in /tmp.")
+        sqlite_url = "sqlite:////tmp/sentiment_demo.db"
+        engine = create_engine(sqlite_url, connect_args={"check_same_thread": False})
+        Base.metadata.create_all(bind=engine)
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     logger.info(f"SQLite database initialized at {sqlite_url} for DEMO/fallback execution.")
 
